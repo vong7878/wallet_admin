@@ -206,6 +206,10 @@
   .card-header h2 {
     font-size: 0.98rem;
     font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
   .tabs {
     display: flex;
@@ -359,6 +363,18 @@
     </div>
   </div>
 
+  <!-- Slip Preview Modal -->
+  <div class="gate-backdrop hidden" id="slip-modal">
+    <div class="gate-card" style="max-width:520px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="font-size:1rem;">🧾 ລາຍລະອຽດບິນ / ຫຼັກຖານການໂອນ</h3>
+        <button class="btn" id="btn-close-slip">✕ ປິດ</button>
+      </div>
+      <div id="slip-meta" class="info-box"></div>
+      <div id="slip-img-wrap" style="text-align:center; max-height:360px; overflow:auto; background:#0b0f18; padding:10px; border-radius:8px;"></div>
+    </div>
+  </div>
+
   <!-- Header -->
   <header>
     <div class="brand">
@@ -419,6 +435,37 @@
         <span data-i18n="kpiCompliance">ສະຖານະ Compliance (KYC / 2FA)</span>
         <strong id="kpi-kyc-2fa">0 KYC / 0 2FA</strong>
         <small>AML / CFT & TOTP Security</small>
+      </div>
+    </div>
+
+    <!-- Deposit / Withdraw Slip Approval Queue -->
+    <div class="card" id="settlement-queue-card">
+      <div class="card-header">
+        <h2>
+          🧾 ຄິວກວດສອບບິນຝາກ-ຖອນເງິນ (Deposit / Withdraw Approval Queue)
+          <span class="badge badge-warn" id="pending-req-badge">0 PENDING</span>
+        </h2>
+        <div class="tabs" style="margin-bottom:0;" id="req-filter-tabs">
+          <button class="tab-btn active" data-req-filter="PENDING">ລໍຖ້າອະນຸມັດ</button>
+          <button class="tab-btn" data-req-filter="APPROVED">ອະນຸມັດແລ້ວ</button>
+          <button class="tab-btn" data-req-filter="REJECTED">ປະຕິເສດແລ້ວ</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ເວລາ / ID</th>
+              <th>ຢູສເຊີ</th>
+              <th>ປະເພດ</th>
+              <th>ກະເປົາ & ຈຳນວນ</th>
+              <th>ບິນ / ຫຼັກຖານ</th>
+              <th>ສະຖານະ</th>
+              <th>ການຈັດການ</th>
+            </tr>
+          </thead>
+          <tbody id="requests-table-body"></tbody>
+        </table>
       </div>
     </div>
 
@@ -575,6 +622,7 @@
   const ADMIN_ROLE_KEY = 'vongtrade_admin_role_v1';
   const ADMIN_LOGS_KEY = 'vongtrade_admin_audit_logs_v1';
   const SYSTEM_STATUS_KEY = 'vongtrade_system_status_v1';
+  const REQUESTS_KEY = 'vongtrade_tx_requests_v1';
 
   const ADMIN_CREDENTIALS = {
     email: 'admin@vongtrade.app',
@@ -694,7 +742,10 @@
 
   let store = loadStore();
   let adminLogs = loadAdminLogs();
+  let txRequests = loadRequests();
   let currentLogFilter = 'all';
+  let currentReqFilter = 'PENDING';
+  let prevPendingCount = 0;
   let systemMaintenance = localStorage.getItem(SYSTEM_STATUS_KEY) === 'maintenance';
 
   function getRole() {
@@ -797,6 +848,19 @@
     localStorage.setItem(ADMIN_LOGS_KEY, JSON.stringify(adminLogs.slice(0, 150)));
   }
 
+  function loadRequests() {
+    try {
+      const raw = localStorage.getItem(REQUESTS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveRequests() {
+    localStorage.setItem(REQUESTS_KEY, JSON.stringify(txRequests.slice(0, 200)));
+  }
+
   function formatUSD(n) {
     return '$' + Number(n || 0).toLocaleString('en-US', {
       minimumFractionDigits: 2,
@@ -831,6 +895,178 @@
     }
   }
 
+  // --- Slip Request Alert & Queue ---
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+
+  function notifyAdminPending(pendingCount) {
+    const badge = document.getElementById('pending-req-badge');
+    if (badge) {
+      badge.textContent = `${pendingCount} PENDING`;
+      badge.className = `badge ${pendingCount > 0 ? 'badge-red' : 'badge-green'}`;
+    }
+    if (pendingCount > 0) {
+      document.title = `(${pendingCount}) ມີບິນລໍຖ້າອະນຸມັດ — VongTrade Admin`;
+    } else {
+      document.title = 'VongTrade Global Admin Suite 2027 — International Exchange Control Center';
+    }
+    if (pendingCount > prevPendingCount && 'Notification' in window && Notification.permission === 'granted') {
+      new Notification('VongTrade Admin: ມີຄຳຮ້ອງຝາກ-ຖອນໃໝ່!', {
+        body: `ມີລາຍການລໍຖ້າກວດສອບບິນທັງໝົດ ${pendingCount} ລາຍການ`
+      });
+    }
+    prevPendingCount = pendingCount;
+  }
+
+  function renderRequestsQueue() {
+    txRequests = loadRequests();
+    const pendingList = txRequests.filter(r => r.status === 'PENDING');
+    notifyAdminPending(pendingList.length);
+
+    const visible = txRequests.filter(r => r.status === currentReqFilter);
+    const tbody = document.getElementById('requests-table-body');
+    if (!tbody) return;
+
+    if (!visible.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);">ບໍ່ມີລາຍການໃນໝວດນີ້</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = visible.map(req => {
+      const typeBadge = req.type === 'DEPOSIT' ? 'badge-green' : 'badge-warn';
+      const stBadge = req.status === 'PENDING' ? 'badge-warn' : (req.status === 'APPROVED' ? 'badge-green' : 'badge-red');
+      const slipBtn = req.slipDataUrl
+        ? `<button class="btn" style="padding:3px 8px;font-size:0.72rem;" onclick="openSlipModal('${req.id}')">🖼️ ເບິ່ງບິນ</button>`
+        : `<span style="color:var(--muted);font-size:0.74rem;">${req.refCode || 'No Slip'}</span>`;
+
+      const actionBtns = req.status === 'PENDING'
+        ? `
+          <button class="btn btn-green" style="padding:4px 8px;font-size:0.72rem;" onclick="approveTxRequest('${req.id}')">✅ ອະນຸມັດ</button>
+          <button class="btn btn-red" style="padding:4px 8px;font-size:0.72rem;" onclick="rejectTxRequest('${req.id}')">❌ ປະຕິເສດ</button>
+        `
+        : `<span style="color:var(--muted);font-size:0.74rem;">${req.adminNote || '-'}</span>`;
+
+      return `
+        <tr>
+          <td><strong>${req.id}</strong><br><small style="color:var(--muted);">${req.time || ''}</small></td>
+          <td><strong>${req.userName || req.email}</strong><br><small style="color:var(--muted);">${req.email}</small></td>
+          <td><span class="badge ${typeBadge}">${req.type}</span></td>
+          <td><strong>${Number(req.amount).toLocaleString()} ${req.asset}</strong><br><small style="color:var(--muted);">${(req.wallet || 'real').toUpperCase()}</small></td>
+          <td>${slipBtn}</td>
+          <td><span class="badge ${stBadge}">${req.status}</span></td>
+          <td style="display:flex;gap:4px;flex-wrap:wrap;">${actionBtns}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  window.openSlipModal = function(reqId) {
+    const req = txRequests.find(r => r.id === reqId);
+    if (!req) return;
+    document.getElementById('slip-meta').innerHTML = `
+      <div class="info-row"><span>Request ID:</span><strong>${req.id}</strong></div>
+      <div class="info-row"><span>User:</span><strong>${req.email}</strong></div>
+      <div class="info-row"><span>Type & Amount:</span><strong>${req.type} ${req.amount} ${req.asset} (${(req.wallet || 'real').toUpperCase()})</strong></div>
+      <div class="info-row"><span>Ref / Bank Note:</span><strong>${req.refCode || '-'}</strong></div>
+    `;
+    document.getElementById('slip-img-wrap').innerHTML = req.slipDataUrl
+      ? `<img src="${req.slipDataUrl}" alt="Slip" style="max-width:100%;border-radius:6px;" />`
+      : `<p style="color:var(--muted);padding:16px;">ບໍ່ມີໄຟລ໌ຮູບບິນແນບມາ (Ref: ${req.refCode || '-'})</p>`;
+    document.getElementById('slip-modal').classList.remove('hidden');
+  };
+
+  document.getElementById('btn-close-slip').addEventListener('click', () => {
+    document.getElementById('slip-modal').classList.add('hidden');
+  });
+
+  window.approveTxRequest = async function(reqId) {
+    if (!hasPermission('adjust')) {
+      alert('ບົດບາດປັດຈຸບັນບໍ່ມີສິດອະນຸມັດຍອດເງິນ');
+      return;
+    }
+    const req = txRequests.find(r => r.id === reqId);
+    if (!req || req.status !== 'PENDING') return;
+
+    const email = (req.email || '').toLowerCase();
+    const u = store.users[email];
+    if (!u) {
+      alert('ບໍ່ພົບບັນຊີຢູສເຊີໃນລະບົບ');
+      return;
+    }
+    ensureUserSchema(u);
+
+    const wType = req.wallet === 'demo' ? 'demo' : 'real';
+    const targetBals = wType === 'real' ? u.realBalances : u.balances;
+    const targetHist = wType === 'real' ? u.realHistory : u.history;
+    const amt = Number(req.amount || 0);
+    const asset = req.asset || 'USD';
+
+    if (req.type === 'DEPOSIT') {
+      targetBals[asset] = Number(targetBals[asset] || 0) + amt;
+    } else if (req.type === 'WITHDRAW') {
+      if (Number(targetBals[asset] || 0) < amt) {
+        alert('ຍອດເງິນຂອງຢູສເຊີບໍ່ພຽງພໍສຳລັບການຖອນ');
+        return;
+      }
+      targetBals[asset] = Number(targetBals[asset] || 0) - amt;
+    }
+
+    const sign = req.type === 'DEPOSIT' ? '+' : '-';
+    targetHist.unshift({
+      time: new Date().toLocaleTimeString('lo-LA'),
+      type: `${req.type} APPROVED`,
+      asset,
+      amount: `${sign}${amt} ${asset}`,
+      detail: `[${wType.toUpperCase()}] Ref: ${req.refCode || req.id}`,
+      statusOrPnl: 'Approved'
+    });
+
+    req.status = 'APPROVED';
+    req.adminNote = `Approved at ${new Date().toLocaleTimeString('lo-LA')}`;
+    req.slipDataUrl = null;
+
+    saveStore();
+    saveRequests();
+    logAdminAction(email, `${req.type} APPROVED`, asset, `${sign}${amt} ${asset}`, `ID ${req.id} (${req.refCode || ''})`);
+
+    if (window.vongAdminCloud) {
+      await window.vongAdminCloud.syncUserToCloud(u);
+      await window.vongAdminCloud.syncRequestToCloud(req);
+    }
+    renderAdminDashboard();
+  };
+
+  window.rejectTxRequest = async function(reqId) {
+    if (!hasPermission('adjust')) {
+      alert('ບົດບາດປັດຈຸບັນບໍ່ມີສິດປະຕິເສດລາຍການ');
+      return;
+    }
+    const req = txRequests.find(r => r.id === reqId);
+    if (!req || req.status !== 'PENDING') return;
+    const reason = prompt('ເຫດຜົນທີ່ປະຕິເສດ:', 'ບິນບໍ່ຊັດເຈນ ຫຼື ຍອດໂອນບໍ່ກົງ') || 'Rejected by Admin';
+
+    req.status = 'REJECTED';
+    req.adminNote = reason;
+    req.slipDataUrl = null;
+    saveRequests();
+    logAdminAction(req.email, `${req.type} REJECTED`, req.asset, `${req.amount} ${req.asset}`, reason);
+
+    if (window.vongAdminCloud) {
+      await window.vongAdminCloud.syncRequestToCloud(req);
+    }
+    renderAdminDashboard();
+  };
+
+  document.getElementById('req-filter-tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    currentReqFilter = btn.dataset.reqFilter;
+    document.querySelectorAll('#req-filter-tabs .tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderRequestsQueue();
+  });
+
+  // --- Admin Login Gate ---
   function checkAdminSession() {
     const isOk = sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
     document.getElementById('admin-gate').classList.toggle('hidden', isOk);
@@ -870,9 +1106,14 @@
         renderAdminDashboard();
       } catch (_) {}
     }
+    if (e.key === REQUESTS_KEY) {
+      renderRequestsQueue();
+    }
   });
 
   function renderAdminDashboard() {
+    renderRequestsQueue();
+
     const usersList = Object.values(store.users || {}).map(ensureUserSchema);
     const searchQ = (document.getElementById('user-search')?.value || '').trim().toLowerCase();
 
@@ -1007,7 +1248,6 @@
     if (u.kyc?.docId) document.getElementById('admin-kyc-doc').value = u.kyc.docId;
   }
 
-  // Export CSV Audit Report (UTF-8 BOM + proper newline)
   document.getElementById('btn-export-csv').addEventListener('click', () => {
     const usersList = Object.values(store.users || {}).map(ensureUserSchema);
     const rows = [['UID', 'Name', 'Email', 'Demo_USD', 'Real_USD', 'KYC_Verified', '2FA_Enabled']];
@@ -1034,7 +1274,6 @@
     URL.revokeObjectURL(url);
   });
 
-  // Balance Adjustment
   document.getElementById('btn-apply-adjust').addEventListener('click', async () => {
     const msg = document.getElementById('admin-msg');
     if (!hasPermission('adjust')) {
@@ -1088,7 +1327,6 @@
     msg.textContent = `Synced ${signStr} ${asset} (${wType.toUpperCase()}) to ${u.name}!`;
   });
 
-  // KYC Approve / Revoke & 2FA Reset
   document.getElementById('btn-approve-kyc').addEventListener('click', async () => {
     const msg = document.getElementById('admin-msg');
     if (!hasPermission('kyc')) {
@@ -1172,7 +1410,6 @@
     msg.textContent = `2FA Reset completed for ${u.email}`;
   });
 
-  // Broadcast
   document.getElementById('btn-send-announce').addEventListener('click', async () => {
     const msg = document.getElementById('admin-msg');
     if (getRole() !== 'SUPER_ADMIN') {
@@ -1214,7 +1451,6 @@
     msg.textContent = `Broadcast pushed to ${usersList.length} user accounts!`;
   });
 
-  // Tabs & Navigation
   document.getElementById('admin-action-tabs').addEventListener('click', (e) => {
     const btn = e.target.closest('.tab-btn');
     if (!btn) return;
@@ -1239,6 +1475,7 @@
 
   document.getElementById('btn-sync-now').addEventListener('click', async () => {
     store = loadStore();
+    txRequests = loadRequests();
     if (window.vongAdminCloud) await window.vongAdminCloud.pullAllFromCloud();
     renderAdminDashboard();
   });
@@ -1291,6 +1528,18 @@
           }
         });
         saveStore();
+
+        const reqSnap = await getDocs(collection(db, 'vongtrade_requests'));
+        const cloudReqs = [];
+        reqSnap.forEach(d => {
+          const data = d.data();
+          if (data && data.id) cloudReqs.push(data);
+        });
+        if (cloudReqs.length) {
+          txRequests = cloudReqs.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+          saveRequests();
+        }
+
         if (pill) {
           pill.textContent = '🟢 Connected to User Room (Firestore + Local Live)';
           pill.classList.remove('warn');
@@ -1308,6 +1557,14 @@
       if (!user || !user.email) return;
       try {
         await setDoc(doc(db, 'vongtrade_users', docIdForEmail(user.email)), user, { merge: true });
+      } catch (_) {}
+    },
+
+    async syncRequestToCloud(reqItem) {
+      if (!reqItem || !reqItem.id) return;
+      try {
+        const { slipDataUrl, ...safeReq } = reqItem;
+        await setDoc(doc(db, 'vongtrade_requests', reqItem.id), safeReq, { merge: true });
       } catch (_) {}
     },
 
@@ -1342,6 +1599,23 @@
         pill.classList.add('warn');
       }
     });
+
+    onSnapshot(collection(db, 'vongtrade_requests'), (snap) => {
+      const localMap = new Map(loadRequests().map(r => [r.id, r]));
+      snap.forEach(d => {
+        const data = d.data();
+        if (data && data.id) {
+          const existing = localMap.get(data.id);
+          localMap.set(data.id, {
+            ...data,
+            slipDataUrl: existing?.slipDataUrl || data.slipDataUrl || null
+          });
+        }
+      });
+      txRequests = Array.from(localMap.values()).sort((a, b) => String(b.id).localeCompare(String(a.id)));
+      saveRequests();
+      renderRequestsQueue();
+    }, () => {});
   } catch (_) {}
 </script>
 </body>
