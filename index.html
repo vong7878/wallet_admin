@@ -1,0 +1,1022 @@
+
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VongTrade Admin Portal 2027 — ເຊື່ອມຕໍ່ຫ້ອງຜ່ານມາ (Admin ↔ User Sync)</title>
+<style>
+  :root {
+    --bg: #090d14;
+    --panel: #121824;
+    --panel-2: #182132;
+    --border: #26334a;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --green: #00c087;
+    --red: #ff3b5c;
+    --accent: #3b82f6;
+    --warn: #f59e0b;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: "Noto Sans Lao", system-ui, -apple-system, sans-serif;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: linear-gradient(180deg, #141c2b 0%, #101622 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #fff;
+  }
+  .admin-pill {
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fcd34d;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+  .status-pill {
+    background: rgba(0, 192, 135, 0.14);
+    border: 1px solid rgba(0, 192, 135, 0.4);
+    color: #6ee7b7;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .status-pill.warn {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.4);
+    color: #fcd34d;
+  }
+  .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 7px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+
+  .container {
+    padding: 16px 20px;
+    max-width: 1480px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+  }
+  .kpi-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .kpi-card span {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .kpi-card strong {
+    font-size: 1.35rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 1024px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(139, 155, 180, 0.15);
+  }
+  .card-header h2 {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .tab-btn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: rgba(59, 130, 246, 0.2);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .form-group {
+    margin-bottom: 10px;
+  }
+  .form-group label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  input, select, textarea {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-size: 0.86rem;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    padding: 8px 9px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th {
+    color: var(--muted);
+    font-weight: 600;
+    background: rgba(24, 33, 50, 0.6);
+  }
+  tr:hover td { background: rgba(59, 130, 246, 0.06); }
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .badge-green { background: rgba(0, 192, 135, 0.18); color: var(--green); }
+  .badge-warn { background: rgba(245, 158, 11, 0.18); color: var(--warn); }
+  .badge-red { background: rgba(255, 59, 92, 0.18); color: var(--red); }
+  .badge-blue { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+  .warn { color: var(--warn); }
+  .hidden { display: none !important; }
+  .msg {
+    margin-top: 8px;
+    font-size: 0.82rem;
+    min-height: 18px;
+  }
+  .info-box {
+    background: #0e1420;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 0.8rem;
+    margin-bottom: 10px;
+  }
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+  .info-row:last-child { margin-bottom: 0; }
+
+  /* Admin Gate Overlay */
+  .gate-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 9, 15, 0.94);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 200;
+  }
+  .gate-card {
+    background: var(--panel);
+    border: 1px solid #2b3a55;
+    border-radius: 14px;
+    padding: 22px;
+    width: 100%;
+    max-width: 410px;
+  }
+</style>
+</head>
+<body>
+
+  <!-- Admin Login Gate -->
+  <div class="gate-backdrop" id="admin-gate">
+    <div class="gate-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="font-size:1.1rem;">🛡️ VongTrade Admin Login</h2>
+        <span class="admin-pill">ADMIN ONLY</span>
+      </div>
+      <p style="font-size:0.82rem; color:var(--muted); margin-bottom:14px;">
+        ລະບົບຈັດການຫຼັງບ້ານທີ່ເຊື່ອມຕໍ່ຂໍ້ມູນແບບ Real-Time ກັບຫ້ອງເທຣດຂອງຢູສເຊີ (LocalStorage + Firebase Firestore)
+      </p>
+      <div class="form-group">
+        <label><span>ອີເມວແອັດມິ້ນ (Admin Email)</span></label>
+        <input type="email" id="gate-email" value="admin@vongtrade.app" />
+      </div>
+      <div class="form-group">
+        <label><span>ລະຫັດຜ່ານແອັດມິ້ນ (Admin PIN / Password)</span></label>
+        <input type="password" id="gate-pass" placeholder="ປ້ອນລະຫັດຜ່ານ (ຄ່າເລີ່ມຕົ້ນ: admin2027)" />
+      </div>
+      <button class="btn btn-primary" style="width:100%;" id="btn-admin-login">ເຂົ້າສູ່ລະບົບແອັດມິ້ນ</button>
+      <div class="msg" id="gate-msg"></div>
+      <div style="margin-top:10px; font-size:0.74rem; color:var(--muted);">
+        ຄ່າເລີ່ມຕົ້ນ: <strong>admin@vongtrade.app</strong> / <strong>admin2027</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="logo">⚡ VongTrade Admin Control</div>
+      <span class="admin-pill">ADMIN PORTAL</span>
+      <span class="status-pill" id="sync-status-pill">🔄 ກຳລັງເຊື່ອມຕໍ່ຫ້ອງຢູສເຊີ...</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="btn-sync-now">🔄 ຊິ້ງຂໍ້ມູນດຽວນີ້</button>
+      <button class="btn btn-primary" id="btn-open-user-room">🌐 ເປີດຫ້ອງເທຣດ User</button>
+      <button class="btn" id="btn-admin-logout">ລັອກເອົາແອັດມິ້ນ</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- KPI Summary -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span>ຈຳນວນບັນຊີຢູສເຊີທັງໝົດ (Users)</span>
+        <strong id="kpi-total-users">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span>ຍອດ DEMO USD ລວມທຸກບັນຊີ</span>
+        <strong id="kpi-demo-usd" class="up">$0.00</strong>
+      </div>
+      <div class="kpi-card">
+        <span>ຍອດ REAL USD (ເງິນຈິງ) ລວມ</span>
+        <strong id="kpi-real-usd" style="color:#6ee7b7;">$0.00</strong>
+      </div>
+      <div class="kpi-card">
+        <span>ບັນຊີທີ່ຢືນຢັນ KYC / ເປີດ 2FA</span>
+        <strong id="kpi-kyc-2fa">0 KYC / 0 2FA</strong>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="main-grid">
+      <!-- Left: Users Directory + Transaction Feed -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="card">
+          <div class="card-header">
+            <h2>👥 ລາຍຊື່ຢູສເຊີທີ່ເຊື່ອມຕໍ່ຈາກຫ້ອງເທຣດ (Users Live Sync)</h2>
+            <input type="text" id="user-search" placeholder="ຄົ້ນຫາ Email, ຊື່ ຫຼື UID..." style="width:220px;" />
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>UID / ຊື່</th>
+                  <th>Email</th>
+                  <th>DEMO USD</th>
+                  <th>REAL USD</th>
+                  <th>KYC / 2FA</th>
+                  <th>ຈັດການ</th>
+                </tr>
+              </thead>
+              <tbody id="users-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>📜 ບັນທຶກທຸລະກຳ & ປະກາດຈາກແອັດມິ້ນ</h2>
+            <div class="tabs" style="margin-bottom:0;" id="log-filter-tabs">
+              <button class="tab-btn active" data-filter="all">ທັງໝົດ</button>
+              <button class="tab-btn" data-filter="user-tx">ທຸລະກຳ User</button>
+              <button class="tab-btn" data-filter="admin-act">ຄຳສັ່ງ Admin</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto; max-height:330px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>ເວລາ</th>
+                  <th>ບັນຊີ</th>
+                  <th>ປະເພດ</th>
+                  <th>ຊັບສິນ</th>
+                  <th>ຈຳນວນ</th>
+                  <th>ລາຍລະອຽດ</th>
+                </tr>
+              </thead>
+              <tbody id="admin-logs-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Admin Actions Panel -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="card">
+          <div class="card-header">
+            <h2>🛠️ ຈັດການບັນຊີຢູສເຊີ & ອະນຸມັດຍອດເງິນ</h2>
+          </div>
+
+          <div class="form-group">
+            <label><span>ເລືອກຢູສເຊີປາຍທາງ (Target User)</span></label>
+            <select id="admin-target-user"></select>
+          </div>
+
+          <div class="info-box" id="selected-user-summary">
+            <div class="info-row"><span>UID:</span><strong id="sel-uid">-</strong></div>
+            <div class="info-row"><span>ສະຖານະ KYC:</span><strong id="sel-kyc">-</strong></div>
+            <div class="info-row"><span>DEMO Balances:</span><strong id="sel-demo-bals">-</strong></div>
+            <div class="info-row"><span>REAL Balances:</span><strong id="sel-real-bals">-</strong></div>
+          </div>
+
+          <div class="tabs" id="admin-action-tabs">
+            <button class="tab-btn active" data-act="adjust">💰 ເຕີມ / ຕັດຍອດເງິນ</button>
+            <button class="tab-btn" data-act="kyc">✅ ອະນຸມັດ KYC / 2FA</button>
+            <button class="tab-btn" data-act="announce">📢 ສົ່ງແຈ້ງເຕືອນຫາ User</button>
+          </div>
+
+          <!-- Action 1: Adjust Balance -->
+          <div id="panel-adjust">
+            <div class="form-group">
+              <label><span>ປະເພດກະເປົາ (Wallet Mode)</span></label>
+              <select id="adj-wallet-type">
+                <option value="demo">💼 ບັນຊີທົດລອງ (DEMO)</option>
+                <option value="real">💵 ບັນຊີເງິນຈິງ (REAL)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label><span>ຊັບສິນ (Asset)</span></label>
+              <select id="adj-asset">
+                <option value="USD">USD</option>
+                <option value="BTC">BTC</option>
+                <option value="ETH">ETH</option>
+                <option value="SOL">SOL</option>
+                <option value="USDT">USDT</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label><span>ຈຳນວນ (ใส่ + ເພື່ອເພີ່ມ, ໃສ່ - ເພື່ອຕັດຍອດ)</span></label>
+              <input type="number" id="adj-amount" step="0.0001" placeholder="ຕົວຢ່າງ: 500 ຫຼື -100" />
+            </div>
+            <div class="form-group">
+              <label><span>ເຫດຜົນ / ໝາຍເຫດ (Reason)</span></label>
+              <input type="text" id="adj-reason" placeholder="ຕົວຢ່າງ: ອະນຸມັດຍອດຝາກ Bank Transfer #102" />
+            </div>
+            <button class="btn btn-green" style="width:100%;" id="btn-apply-adjust">ຢືນຢັນປັບຍອດ & ຊິ້ງໄປຫ້ອງ User</button>
+          </div>
+
+          <!-- Action 2: KYC & Security -->
+          <div id="panel-kyc" class="hidden">
+            <div class="form-group">
+              <label><span>ຊື່-ນາມສະກຸນ KYC ຂອງຢູສເຊີ</span></label>
+              <input type="text" id="admin-kyc-name" placeholder="ຊື່-ນາມສະກຸນ ທີ່ຢືນຢັນ" />
+            </div>
+            <div class="form-group">
+              <label><span>ເລກເອກະສານ / ID</span></label>
+              <input type="text" id="admin-kyc-doc" placeholder="ເລກບັດ / Passport" />
+            </div>
+            <div style="display:flex; gap:8px; margin-bottom:8px;">
+              <button class="btn btn-green" style="flex:1;" id="btn-approve-kyc">✅ ອະນຸມັດ KYC</button>
+              <button class="btn btn-red" style="flex:1;" id="btn-revoke-kyc">❌ ຍົກເລີກ KYC</button>
+            </div>
+            <button class="btn" style="width:100%;" id="btn-reset-user-2fa">🔓 ປິດ 2FA ໃຫ້ຢູສເຊີ (ກໍລະນີເສຍມືຖື)</button>
+          </div>
+
+          <!-- Action 3: Broadcast Announcement -->
+          <div id="panel-announce" class="hidden">
+            <div class="form-group">
+              <label><span>ຫົວຂໍ້ປະກາດ (Title)</span></label>
+              <input type="text" id="ann-title" placeholder="ຕົວຢ່າງ: ແຈ້ງປິດປັບປຸງລະບົບຝາກ-ຖອນຊົ່ວຄາວ" />
+            </div>
+            <div class="form-group">
+              <label><span>ຂໍ້ຄວາມເຖິງຢູສເຊີ (Message)</span></label>
+              <textarea id="ann-body" rows="3" placeholder="ພິມຂໍ້ຄວາມທີ່ຕ້ອງການສົ່ງເຂົ້າປະຫວັດ ແລະ ຫ້ອງເທຣດຂອງຢູສເຊີ..."></textarea>
+            </div>
+            <button class="btn btn-primary" style="width:100%;" id="btn-send-announce">📢 ສົ່ງປະກາດເຂົ້າຫ້ອງ User ທັນທີ</button>
+          </div>
+
+          <div class="msg" id="admin-msg"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // Shared Storage Keys with User Room (vongtrade-intl-v2.html)
+  const STORAGE_KEY = 'tradesim_exchange_2fa_2027_v13';
+  const ADMIN_SESSION_KEY = 'vongtrade_admin_logged_in_v1';
+  const ADMIN_LOGS_KEY = 'vongtrade_admin_audit_logs_v1';
+
+  const ADMIN_CREDENTIALS = {
+    email: 'admin@vongtrade.app',
+    password: 'admin2027'
+  };
+
+  let store = loadStore();
+  let adminLogs = loadAdminLogs();
+  let currentLogFilter = 'all';
+
+  function loadStore() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      try { return JSON.parse(raw); } catch (_) {}
+    }
+    return { currentUserEmail: null, users: {} };
+  }
+
+  function saveStore() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  }
+
+  function loadAdminLogs() {
+    const raw = localStorage.getItem(ADMIN_LOGS_KEY);
+    if (raw) {
+      try { return JSON.parse(raw); } catch (_) {}
+    }
+    return [];
+  }
+
+  function saveAdminLogs() {
+    localStorage.setItem(ADMIN_LOGS_KEY, JSON.stringify(adminLogs.slice(0, 120)));
+  }
+
+  function formatUSD(n) {
+    return '$' + Number(n || 0).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function ensureUserSchema(u) {
+    if (!u.balances) u.balances = { USD: 10000, BTC: 0.05, ETH: 0.5, SOL: 10 };
+    if (!u.realBalances) u.realBalances = { USD: 0, BTC: 0, ETH: 0, SOL: 0 };
+    if (!Array.isArray(u.history)) u.history = [];
+    if (!Array.isArray(u.realHistory)) u.realHistory = [];
+    if (!u.kyc) u.kyc = { verified: false, fullName: '', docId: '', verifiedAt: null };
+    return u;
+  }
+
+  function logAdminAction(targetEmail, type, asset, amount, detail) {
+    const entry = {
+      time: new Date().toLocaleTimeString('lo-LA'),
+      source: 'admin-act',
+      user: targetEmail || 'ALL USERS',
+      type,
+      asset,
+      amount,
+      detail
+    };
+    adminLogs.unshift(entry);
+    saveAdminLogs();
+    if (window.vongAdminCloud) {
+      window.vongAdminCloud.pushAdminLogToCloud(entry);
+    }
+  }
+
+  // --- Admin Login Gate ---
+  function checkAdminSession() {
+    const isOk = sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
+    document.getElementById('admin-gate').classList.toggle('hidden', isOk);
+  }
+
+  document.getElementById('btn-admin-login').addEventListener('click', () => {
+    const em = document.getElementById('gate-email').value.trim().toLowerCase();
+    const pw = document.getElementById('gate-pass').value;
+    const msg = document.getElementById('gate-msg');
+    if (em === ADMIN_CREDENTIALS.email && pw === ADMIN_CREDENTIALS.password) {
+      sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+      msg.textContent = '';
+      checkAdminSession();
+      renderAdminDashboard();
+    } else {
+      msg.style.color = 'var(--red)';
+      msg.textContent = 'ອີເມວ ຫຼື ລະຫັດຜ່ານແອັດມິ້ນບໍ່ຖືກຕ້ອງ';
+    }
+  });
+
+  document.getElementById('gate-pass').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('btn-admin-login').click();
+  });
+
+  document.getElementById('btn-admin-logout').addEventListener('click', () => {
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    checkAdminSession();
+  });
+
+  // --- Cross-Tab Real-Time Sync with User Room (storage event) ---
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY && e.newValue) {
+      try {
+        store = JSON.parse(e.newValue);
+        renderAdminDashboard();
+      } catch (_) {}
+    }
+  });
+
+  // --- Render Dashboard ---
+  function renderAdminDashboard() {
+    const usersList = Object.values(store.users || {}).map(ensureUserSchema);
+    const searchQ = (document.getElementById('user-search')?.value || '').trim().toLowerCase();
+
+    let totalDemoUsd = 0;
+    let totalRealUsd = 0;
+    let kycCount = 0;
+    let twoFaCount = 0;
+
+    usersList.forEach(u => {
+      totalDemoUsd += Number(u.balances?.USD || 0);
+      totalRealUsd += Number(u.realBalances?.USD || 0);
+      if (u.kyc?.verified) kycCount++;
+      if (u.twoFactorEnabled) twoFaCount++;
+    });
+
+    document.getElementById('kpi-total-users').textContent = usersList.length;
+    document.getElementById('kpi-demo-usd').textContent = formatUSD(totalDemoUsd);
+    document.getElementById('kpi-real-usd').textContent = formatUSD(totalRealUsd);
+    document.getElementById('kpi-kyc-2fa').textContent = `${kycCount} KYC / ${twoFaCount} 2FA`;
+
+    // Populate Target User Select (preserve selection)
+    const selEl = document.getElementById('admin-target-user');
+    const prevVal = selEl.value;
+    selEl.innerHTML = usersList.length
+      ? usersList.map(u => `<option value="${u.email}">${u.uid} — ${u.name} (${u.email})</option>`).join('')
+      : '<option value="">ຍັງບໍ່ມີຢູສເຊີໃນລະບົບ</option>';
+    if (prevVal && store.users[prevVal]) {
+      selEl.value = prevVal;
+    }
+
+    updateSelectedUserSummary();
+
+    // Render Users Table
+    const filteredUsers = usersList.filter(u =>
+      !searchQ ||
+      (u.email || '').toLowerCase().includes(searchQ) ||
+      (u.name || '').toLowerCase().includes(searchQ) ||
+      (u.uid || '').toLowerCase().includes(searchQ)
+    );
+
+    const tbody = document.getElementById('users-table-body');
+    if (!filteredUsers.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);">ບໍ່ພົບຂໍ້ມູນຢູສເຊີ — ເປີດຫ້ອງ User ເພື່ອສ້າງບັນຊີ ຫຼື ກົດຊິ້ງຂໍ້ມູນ</td></tr>';
+    } else {
+      tbody.innerHTML = filteredUsers.map(u => `
+        <tr>
+          <td><strong>${u.uid}</strong><br><small style="color:var(--muted);">${u.name}</small></td>
+          <td>${u.email}</td>
+          <td>${formatUSD(u.balances.USD)}</td>
+          <td class="up"><strong>${formatUSD(u.realBalances.USD)}</strong></td>
+          <td>
+            <span class="badge ${u.kyc?.verified ? 'badge-green' : 'badge-warn'}">${u.kyc?.verified ? 'KYC OK' : 'NO KYC'}</span>
+            <span class="badge ${u.twoFactorEnabled ? 'badge-blue' : 'badge-warn'}">${u.twoFactorEnabled ? '2FA ON' : '2FA OFF'}</span>
+          </td>
+          <td>
+            <button class="btn" style="padding:4px 8px;font-size:0.74rem;" onclick="selectTargetUser('${u.email}')">ເລືອກຈັດການ</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // Merge User Transactions + Admin Logs
+    const combinedLogs = [...adminLogs];
+    usersList.forEach(u => {
+      (u.history || []).slice(0, 15).forEach(h => {
+        combinedLogs.push({
+          time: h.time,
+          source: 'user-tx',
+          user: `${u.uid} (DEMO)`,
+          type: h.type,
+          asset: h.asset,
+          amount: h.amount,
+          detail: h.detail
+        });
+      });
+      (u.realHistory || []).slice(0, 15).forEach(h => {
+        combinedLogs.push({
+          time: h.time,
+          source: 'user-tx',
+          user: `${u.uid} (REAL)`,
+          type: h.type,
+          asset: h.asset,
+          amount: h.amount,
+          detail: h.detail
+        });
+      });
+    });
+
+    const visibleLogs = combinedLogs.filter(item =>
+      currentLogFilter === 'all' || item.source === currentLogFilter
+    ).slice(0, 60);
+
+    const logsBody = document.getElementById('admin-logs-body');
+    logsBody.innerHTML = visibleLogs.length
+      ? visibleLogs.map(l => `
+        <tr>
+          <td>${l.time || '-'}</td>
+          <td><strong>${l.user}</strong></td>
+          <td><span class="badge ${l.source === 'admin-act' ? 'badge-warn' : 'badge-blue'}">${l.type}</span></td>
+          <td>${l.asset}</td>
+          <td>${l.amount}</td>
+          <td>${l.detail}</td>
+        </tr>
+      `).join('')
+      : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">ຍັງບໍ່ມີບັນທຶກທຸລະກຳ</td></tr>';
+  }
+
+  window.selectTargetUser = function(email) {
+    const selEl = document.getElementById('admin-target-user');
+    if (selEl) {
+      selEl.value = email;
+      updateSelectedUserSummary();
+    }
+  };
+
+  function updateSelectedUserSummary() {
+    const email = document.getElementById('admin-target-user')?.value;
+    const u = email ? store.users[email] : null;
+    if (!u) {
+      document.getElementById('sel-uid').textContent = '-';
+      document.getElementById('sel-kyc').textContent = '-';
+      document.getElementById('sel-demo-bals').textContent = '-';
+      document.getElementById('sel-real-bals').textContent = '-';
+      return;
+    }
+    ensureUserSchema(u);
+    document.getElementById('sel-uid').textContent = `${u.uid} (${u.name})`;
+    document.getElementById('sel-kyc').textContent = u.kyc?.verified
+      ? `✅ ຢືນຢັນແລ້ວ (${u.kyc.fullName})`
+      : '⚠️ ຍັງບໍ່ໄດ້ຢືນຢັນ KYC';
+    document.getElementById('sel-demo-bals').textContent =
+      `USD: ${formatUSD(u.balances.USD)} | BTC: ${Number(u.balances.BTC || 0).toFixed(4)} | ETH: ${Number(u.balances.ETH || 0).toFixed(4)}`;
+    document.getElementById('sel-real-bals').textContent =
+      `USD: ${formatUSD(u.realBalances.USD)} | BTC: ${Number(u.realBalances.BTC || 0).toFixed(4)} | ETH: ${Number(u.realBalances.ETH || 0).toFixed(4)}`;
+    if (u.kyc?.fullName) document.getElementById('admin-kyc-name').value = u.kyc.fullName;
+    if (u.kyc?.docId) document.getElementById('admin-kyc-doc').value = u.kyc.docId;
+  }
+
+  // --- Admin Actions ---
+  document.getElementById('btn-apply-adjust').addEventListener('click', async () => {
+    const msg = document.getElementById('admin-msg');
+    const email = document.getElementById('admin-target-user').value;
+    const u = email ? store.users[email] : null;
+    if (!u) return;
+    ensureUserSchema(u);
+
+    const wType = document.getElementById('adj-wallet-type').value; // 'demo' | 'real'
+    const asset = document.getElementById('adj-asset').value;
+    const amt = parseFloat(document.getElementById('adj-amount').value);
+    const reason = document.getElementById('adj-reason').value.trim() || 'Admin Balance Adjustment';
+
+    if (!amt || isNaN(amt)) {
+      msg.style.color = 'var(--red)';
+      msg.textContent = 'ກະລຸນາປ້ອນຈຳນວນເງິນໃຫ້ຖືກຕ້ອງ';
+      return;
+    }
+
+    const targetBals = wType === 'real' ? u.realBalances : u.balances;
+    const targetHist = wType === 'real' ? u.realHistory : u.history;
+    const nextVal = Number(targetBals[asset] || 0) + amt;
+    if (nextVal < -1e-8) {
+      msg.style.color = 'var(--red)';
+      msg.textContent = `ຍອດ ${asset} ໃນກະເປົາ ${wType.toUpperCase()} ບໍ່ພຽງພໍໃຫ້ຕັດ`;
+      return;
+    }
+
+    targetBals[asset] = Math.max(0, nextVal);
+    const signStr = amt >= 0 ? `+${amt}` : `${amt}`;
+    targetHist.unshift({
+      time: new Date().toLocaleTimeString('lo-LA'),
+      type: amt >= 0 ? 'ADMIN CREDIT' : 'ADMIN DEBIT',
+      asset,
+      amount: `${signStr} ${asset}`,
+      detail: `[${wType.toUpperCase()}] ${reason}`,
+      statusOrPnl: 'Admin Approved'
+    });
+    if (targetHist.length > 60) targetHist.pop();
+
+    saveStore();
+    logAdminAction(email, amt >= 0 ? 'ADMIN CREDIT' : 'ADMIN DEBIT', asset, `${signStr} ${asset}`, `[${wType.toUpperCase()}] ${reason}`);
+    if (window.vongAdminCloud) {
+      await window.vongAdminCloud.syncUserToCloud(u);
+    }
+    document.getElementById('adj-amount').value = '';
+    renderAdminDashboard();
+    msg.style.color = 'var(--green)';
+    msg.textContent = `ປັບຍອດ ${signStr} ${asset} (${wType.toUpperCase()}) ໃຫ້ ${u.name} ແລະ ຊິ້ງໄປຫ້ອງ User ແລ້ວ!`;
+  });
+
+  document.getElementById('btn-approve-kyc').addEventListener('click', async () => {
+    const msg = document.getElementById('admin-msg');
+    const email = document.getElementById('admin-target-user').value;
+    const u = email ? store.users[email] : null;
+    if (!u) return;
+    ensureUserSchema(u);
+
+    const fullName = document.getElementById('admin-kyc-name').value.trim() || u.name;
+    const docId = document.getElementById('admin-kyc-doc').value.trim() || 'ADMIN-VERIFIED';
+    u.kyc = {
+      verified: true,
+      fullName,
+      docId,
+      verifiedAt: new Date().toLocaleString('lo-LA')
+    };
+    u.realHistory.unshift({
+      time: new Date().toLocaleTimeString('lo-LA'),
+      type: 'KYC APPROVED',
+      asset: 'REAL',
+      amount: '-',
+      detail: `ອະນຸມັດໂດຍ Admin (${fullName})`,
+      statusOrPnl: 'Verified'
+    });
+    saveStore();
+    logAdminAction(email, 'KYC APPROVED', 'REAL', '-', `${fullName} (${docId})`);
+    if (window.vongAdminCloud) await window.vongAdminCloud.syncUserToCloud(u);
+    renderAdminDashboard();
+    msg.style.color = 'var(--green)';
+    msg.textContent = `ອະນຸມັດ KYC ໃຫ້ ${u.name} ສຳເລັດ!`;
+  });
+
+  document.getElementById('btn-revoke-kyc').addEventListener('click', async () => {
+    const msg = document.getElementById('admin-msg');
+    const email = document.getElementById('admin-target-user').value;
+    const u = email ? store.users[email] : null;
+    if (!u) return;
+    ensureUserSchema(u);
+    u.kyc.verified = false;
+    saveStore();
+    logAdminAction(email, 'KYC REVOKED', 'REAL', '-', 'ຍົກເລີກສະຖານະ KYC');
+    if (window.vongAdminCloud) await window.vongAdminCloud.syncUserToCloud(u);
+    renderAdminDashboard();
+    msg.style.color = 'var(--warn)';
+    msg.textContent = `ຍົກເລີກ KYC ຂອງ ${u.name} ແລ້ວ`;
+  });
+
+  document.getElementById('btn-reset-user-2fa').addEventListener('click', async () => {
+    const msg = document.getElementById('admin-msg');
+    const email = document.getElementById('admin-target-user').value;
+    const u = email ? store.users[email] : null;
+    if (!u) return;
+    u.twoFactorEnabled = false;
+    u.history.unshift({
+      time: new Date().toLocaleTimeString('lo-LA'),
+      type: 'ADMIN 2FA RESET',
+      asset: 'SECURITY',
+      amount: '-',
+      detail: 'ແອັດມິ້ນປິດ 2FA ໃຫ້ຕາມຄຳຮ້ອງຂໍ',
+      statusOrPnl: 'Updated'
+    });
+    saveStore();
+    logAdminAction(email, '2FA RESET', 'SECURITY', '-', 'Admin disabled 2FA');
+    if (window.vongAdminCloud) await window.vongAdminCloud.syncUserToCloud(u);
+    renderAdminDashboard();
+    msg.style.color = 'var(--green)';
+    msg.textContent = `ປິດ 2FA ໃຫ້ບັນຊີ ${u.email} ສຳເລັດ`;
+  });
+
+  document.getElementById('btn-send-announce').addEventListener('click', async () => {
+    const msg = document.getElementById('admin-msg');
+    const title = document.getElementById('ann-title').value.trim();
+    const body = document.getElementById('ann-body').value.trim();
+    if (!title || !body) {
+      msg.style.color = 'var(--red)';
+      msg.textContent = 'ກະລຸນາປ້ອນຫົວຂໍ້ ແລະ ຂໍ້ຄວາມປະກາດ';
+      return;
+    }
+    const usersList = Object.values(store.users || {});
+    usersList.forEach(u => {
+      ensureUserSchema(u);
+      u.history.unshift({
+        time: new Date().toLocaleTimeString('lo-LA'),
+        type: 'ADMIN NOTICE',
+        asset: 'SYSTEM',
+        amount: '-',
+        detail: `📢 ${title}: ${body}`,
+        statusOrPnl: 'Broadcast'
+      });
+      if (u.history.length > 60) u.history.pop();
+    });
+    saveStore();
+    logAdminAction('ALL USERS', 'BROADCAST', 'SYSTEM', `${usersList.length} users`, `${title}: ${body}`);
+    if (window.vongAdminCloud) {
+      for (const u of usersList) {
+        await window.vongAdminCloud.syncUserToCloud(u);
+      }
+    }
+    document.getElementById('ann-title').value = '';
+    document.getElementById('ann-body').value = '';
+    renderAdminDashboard();
+    msg.style.color = 'var(--green)';
+    msg.textContent = `ສົ່ງປະກາດໄປຫາ ${usersList.length} ບັນຊີໃນຫ້ອງ User ສຳເລັດ!`;
+  });
+
+  // UI Tabs & Controls
+  document.getElementById('admin-action-tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    document.querySelectorAll('#admin-action-tabs .tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.getElementById('panel-adjust').classList.toggle('hidden', act !== 'adjust');
+    document.getElementById('panel-kyc').classList.toggle('hidden', act !== 'kyc');
+    document.getElementById('panel-announce').classList.toggle('hidden', act !== 'announce');
+    document.getElementById('admin-msg').textContent = '';
+  });
+
+  document.getElementById('log-filter-tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    currentLogFilter = btn.dataset.filter;
+    document.querySelectorAll('#log-filter-tabs .tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderAdminDashboard();
+  });
+
+  document.getElementById('admin-target-user').addEventListener('change', updateSelectedUserSummary);
+  document.getElementById('user-search').addEventListener('input', renderAdminDashboard);
+
+  document.getElementById('btn-sync-now').addEventListener('click', async () => {
+    store = loadStore();
+    if (window.vongAdminCloud) {
+      await window.vongAdminCloud.pullAllFromCloud();
+    }
+    renderAdminDashboard();
+  });
+
+  document.getElementById('btn-open-user-room').addEventListener('click', () => {
+    window.open('./vongtrade-intl-v2.html', '_blank', 'noopener');
+  });
+
+  checkAdminSession();
+  renderAdminDashboard();
+</script>
+
+<!-- Firebase Firestore Real-Time Bridge (Same Project as User Room: vongtrade-app) -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+  import {
+    getFirestore,
+    collection,
+    doc,
+    getDocs,
+    setDoc,
+    onSnapshot
+  } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCZXmqa-gfyUJzQz9WCLP3u_cZbetX5rMo",
+    authDomain: "vongtrade-app.firebaseapp.com",
+    projectId: "vongtrade-app",
+    storageBucket: "vongtrade-app.firebasestorage.app",
+    messagingSenderId: "869414169215",
+    appId: "1:869414169215:web:f84e6f8bd8f29f4d106d4a"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const pill = document.getElementById('sync-status-pill');
+
+  function docIdForEmail(email) {
+    return encodeURIComponent(String(email || '').trim().toLowerCase());
+  }
+
+  window.vongAdminCloud = {
+    async pullAllFromCloud() {
+      try {
+        const snap = await getDocs(collection(db, 'vongtrade_users'));
+        snap.forEach(d => {
+          const data = d.data();
+          if (data && data.email) {
+            store.users[data.email.toLowerCase()] = ensureUserSchema(data);
+          }
+        });
+        saveStore();
+        if (pill) {
+          pill.textContent = '🟢 ເຊື່ອມຕໍ່ຫ້ອງ User ແລ້ວ (Firestore + Local Live)';
+          pill.classList.remove('warn');
+        }
+        renderAdminDashboard();
+      } catch (_) {
+        if (pill) {
+          pill.textContent = '🟡 ເຊື່ອມຕໍ່ຜ່ານ Local Browser Sync';
+          pill.classList.add('warn');
+        }
+      }
+    },
+
+    async syncUserToCloud(user) {
+      if (!user || !user.email) return;
+      try {
+        await setDoc(doc(db, 'vongtrade_users', docIdForEmail(user.email)), user, { merge: true });
+      } catch (_) {}
+    },
+
+    async pushAdminLogToCloud(entry) {
+      try {
+        const id = 'ADM-' + Date.now().toString(36).toUpperCase();
+        await setDoc(doc(db, 'vongtrade_admin_logs', id), {
+          ...entry,
+          createdAt: new Date().toISOString()
+        });
+      } catch (_) {}
+    }
+  };
+
+  // Real-time listener on vongtrade_users collection
+  try {
+    onSnapshot(collection(db, 'vongtrade_users'), (snap) => {
+      snap.forEach(d => {
+        const data = d.data();
+        if (data && data.email) {
+          store.users[data.email.toLowerCase()] = ensureUserSchema(data);
+        }
+      });
+      saveStore();
+      if (pill) {
+        pill.textContent = '🟢 Real-Time Sync ກັບຫ້ອງ User (Firestore Live)';
+        pill.classList.remove('warn');
+      }
+      renderAdminDashboard();
+    }, () => {
+      if (pill) {
+        pill.textContent = '🟡 Local Storage Sync Mode (Same Browser)';
+        pill.classList.add('warn');
+      }
+    });
+  } catch (_) {}
+</script>
+</body>
+</html>
